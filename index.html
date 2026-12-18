@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Лабиринт — редактор программы</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
+    :root {
+      --ink: #203b38;
+      --muted: #71827a;
+      --teal: #218e8c;
+      --teal-dark: #176b6b;
+      --teal-soft: #dcefeb;
+      --paper: #f8f0df;
+      --paper-light: #fffaf0;
+      --line: #e6d8bd;
+      --wall: #293432;
+      --path: #f5e7ce;
+      --red: #e6534d;
+      --green: #59b94d;
+      --blue: #368fd2;
+      --shadow: 0 12px 30px rgba(76, 65, 42, .10);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: "Manrope", "Segoe UI", sans-serif;
+      background:
+        radial-gradient(ellipse at 8% 10%, rgba(129, 169, 123, .17), transparent 28%),
+        radial-gradient(ellipse at 93% 88%, rgba(129, 169, 123, .15), transparent 25%),
+        linear-gradient(135deg, #f3ead7, #fbf5e9 48%, #f0e8d6);
+      padding: 26px;
+    }
+
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+
+    .app {
+      width: min(1500px, 100%);
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      margin: 0 8px 22px;
+    }
+
+    .brand-mark {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 30px;
+      font-weight: 800;
+      background: linear-gradient(145deg, #37b9b1, #147b7d);
+      border: 4px solid rgba(255,255,255,.55);
+      box-shadow: 0 5px 14px rgba(28, 115, 111, .25);
+    }
+
+    .brand-title {
+      font-size: clamp(27px, 3vw, 39px);
+      font-weight: 800;
+      letter-spacing: -.04em;
+    }
+
+    .top-divider {
+      width: 2px;
+      height: 52px;
+      background: #b9ad96;
+      margin: 0 4px 0 8px;
+    }
+
+    .level-info { display: grid; gap: 2px; }
+    .level-info strong { font-size: 20px; }
+    .level-info span { color: var(--muted); font-size: 14px; }
+
+    .primary-btn, .control-btn {
+      border: 0;
+      color: white;
+      background: linear-gradient(145deg, #2eaaa5, #187c7d);
+      box-shadow: 0 5px 0 #126b6b, 0 9px 18px rgba(27, 117, 115, .16);
+      border-radius: 15px;
+      padding: 13px 20px;
+      font-weight: 700;
+      transition: transform .15s ease, filter .15s ease;
+    }
+
+    .primary-btn:hover, .control-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .primary-btn:active, .control-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #126b6b; }
+    .new-maze { margin-left: 24px; min-height: 52px; }
+    .settings { margin-left: auto; border: 1px solid #d8cdb8; background: rgba(255,250,240,.75); color: #54736b; width: 48px; height: 48px; border-radius: 50%; font-size: 22px; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(430px, .88fr) minmax(620px, 1.2fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .left-column, .right-column { min-width: 0; }
+
+    .panel {
+      background: rgba(255, 250, 240, .87);
+      border: 1px solid rgba(218, 202, 171, .9);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .maze-panel { padding: 16px; }
+    .maze-grid {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 3px;
+      padding: 3px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #c9b998;
+      border: 1px solid #b8aa8c;
+      aspect-ratio: 1;
+    }
+
+    .cell {
+      position: relative;
+      min-width: 0;
+      border-radius: 5px;
+      display: grid;
+      place-items: center;
+      background: var(--path);
+      border: 1px solid rgba(129, 104, 67, .13);
+    }
+    .cell.wall {
+      background: linear-gradient(145deg, #394441, #242e2c);
+      border: 1px solid #1c2624;
+      box-shadow: inset 0 1px 2px rgba(255,255,255,.12), inset 0 -2px 3px rgba(0,0,0,.2);
+    }
+    .cell.red { background: var(--red); }
+    .cell.green { background: var(--green); }
+    .cell.blue { background: var(--blue); }
+    .cell.finish { background: #c6e77c; font-size: clamp(19px, 2.5vw, 31px); }
+    .cell.finish.red { background: var(--red); }
+    .cell.finish.green { background: var(--green); }
+    .cell.finish.blue { background: var(--blue); }
+    .cell.here { box-shadow: inset 0 0 0 3px rgba(19, 174, 176, .85); }
+    .cell.flash { animation: paint-flash .45s ease; }
+    @keyframes paint-flash { from { filter: brightness(1.45); } to { filter: none; } }
+    .maze-grid.won { animation: win-glow .7s ease; }
+    @keyframes win-glow { 50% { box-shadow: 0 0 0 4px rgba(198, 231, 124, .9); } }
+    .robot {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      color: #13aeb0;
+      font-size: clamp(25px, 4vw, 43px);
+      line-height: 1;
+      text-shadow: 1px 2px 0 #075d64;
+      --x: 0px;
+      --y: 0px;
+      --rot: 0deg;
+      transform: translate(var(--x), var(--y)) rotate(var(--rot));
+      transition: transform .22s linear;
+    }
+    .robot.shake { animation: cursor-shake .35s linear; }
+    @keyframes cursor-shake {
+      0%, 100% { transform: translate(var(--x), var(--y)) rotate(var(--rot)); }
+      25% { transform: translate(calc(var(--x) - 5px), var(--y)) rotate(var(--rot)); }
+      75% { transform: translate(calc(var(--x) + 5px), var(--y)) rotate(var(--rot)); }
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .control-btn {
+      min-height: 58px;
+      padding: 10px 8px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      font-size: 15px;
+    }
+    .control-btn.secondary {
+      color: #4e6d67;
+      background: linear-gradient(145deg, #dce9e2, #bdcfc7);
+      box-shadow: 0 5px 0 #9eb5aa, 0 9px 18px rgba(76, 105, 91, .10);
+    }
+    .control-btn .symbol { font-size: 20px; }
+    .control-btn:disabled, .primary-btn:disabled {
+      opacity: .45;
+      cursor: default;
+      transform: none;
+      filter: none;
+    }
+
+    .speed-panel {
+      margin-top: 14px;
+      padding: 13px 17px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-radius: 18px;
+      background: rgba(255,250,240,.85);
+      border: 1px solid var(--line);
+    }
+    .speed-icon { font-size: 23px; }
+    .speed-label { white-space: nowrap; font-weight: 700; font-size: 14px; }
+    input[type="range"] { flex: 1; accent-color: var(--teal); min-width: 50px; }
+    .speed-value { background: #fff9ed; border: 1px solid var(--line); border-radius: 20px; padding: 5px 12px; font-weight: 700; }
+
+    .program-panel { padding: 0 0 16px; overflow: hidden; }
+    .program-heading {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      color: #fff;
+      background: linear-gradient(100deg, #1d6867, #155b5c);
+      padding: 15px 22px;
+      font-size: 25px;
+      font-weight: 800;
+      border-radius: 22px 22px 0 0;
+    }
+    .program-heading .code-icon { font-size: 27px; }
+    .info-button { margin-left: auto; border: 1px solid rgba(255,255,255,.55); color: white; background: transparent; border-radius: 50%; width: 29px; height: 29px; font-weight: 800; }
+
+    .functions {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 15px;
+      padding: 16px 16px 12px;
+    }
+    .function-card {
+      min-width: 0;
+      padding: 11px 11px 9px;
+      border-radius: 19px;
+      background: linear-gradient(160deg, #fffdf8, #f8f0e3);
+      border: 2px solid #e6ddcd;
+      box-shadow: 0 3px 7px rgba(92, 76, 48, .07);
+    }
+    .function-card.running { border: 3px solid #22a5a4; padding: 10px; box-shadow: 0 0 0 4px rgba(34,165,164,.12), 0 4px 12px rgba(27, 112, 111, .12); }
+    .function-card.editing { border: 3px solid #c4a15a; padding: 10px; }
+    .function-title { display: flex; align-items: center; gap: 9px; border-bottom: 1px solid #e5dccb; padding: 0 4px 8px; margin-bottom: 7px; }
+    .clear-fn { margin-left: auto; border: 0; background: transparent; color: #8d7b62; font-size: 12px; font-weight: 800; padding: 2px 4px; }
+    .function-title strong { font-size: 25px; }
+    .start-tag { color: white; background: #32aa91; border-radius: 18px; padding: 4px 12px; font-size: 12px; font-weight: 800; }
+    .slot {
+      display: grid;
+      grid-template-columns: 20px minmax(0, 1fr);
+      align-items: center;
+      gap: 7px;
+      min-height: 34px;
+      margin: 4px 0;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .slot-number { text-align: center; }
+    .slot-content {
+      height: 34px;
+      min-width: 0;
+      border-radius: 10px;
+      background: #f3eadc;
+      border: 1px solid #d7cbb7;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 0 9px;
+      color: #263b37;
+      box-shadow: inset 0 1px 2px rgba(90,70,40,.06);
+    }
+    .slot-content.empty { border-style: dashed; background: rgba(255,255,255,.42); color: #a99f8e; }
+    .slot-content.selected { box-shadow: 0 0 0 2px rgba(34, 165, 164, .7); border-color: #178f8d; }
+    .slot-content.current { background: #dff6f2; border-color: #0f8f8c; box-shadow: 0 0 0 2px rgba(15, 143, 140, .35); }
+    .slot-content.done { background: #e7f0df; border-color: #b7c7a4; }
+    .slot-content.skipped { background: #f7f1e4; border-color: #c3b496; }
+    .slot-content.bad { background: #fdeceb; border-color: var(--red); box-shadow: 0 0 0 2px rgba(230, 83, 77, .25); }
+    .slot-content.over { border-color: #22a5a4; }
+    .condition-label { flex: 0 0 auto; font-size: 10px; font-weight: 800; color: var(--muted); }
+    .slot-clear { margin-left: auto; border: 0; background: transparent; color: #8d7b62; font-weight: 800; padding: 0 2px; display: none; }
+    .slot-content:hover .slot-clear, .slot-content.selected .slot-clear, .slot-content:focus-within .slot-clear { display: block; }
+    .slot-content.empty .slot-clear { display: none; }
+    .condition-dot { width: 17px; height: 17px; flex: 0 0 17px; border-radius: 50%; background: #c9c5bb; border: 1px solid rgba(0,0,0,.08); }
+    .condition-dot.red { background: var(--red); }
+    .condition-dot.green { background: var(--green); }
+    .condition-dot.blue { background: var(--blue); }
+    .command-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+    .command-area {
+      margin: 8px 16px 0;
+      border: 2px dashed #d8c9a9;
+      border-radius: 17px;
+      padding: 14px 14px 14px;
+      background: rgba(250, 244, 229, .7);
+    }
+    .section-title { font-size: 16px; font-weight: 800; margin: 0 0 9px; }
+    .editor-hint { margin: 0 16px; color: var(--muted); font-size: 13px; font-weight: 700; }
+    .command-groups { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(180px, .8fr); gap: 14px; }
+    .group-label { margin: 0 0 6px; color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .02em; }
+    .command-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+    .command-row.calls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .paint-menu { display: flex; gap: 6px; margin-top: 8px; }
+    .paint-menu[hidden] { display: none; }
+    .paint-choice { border: 1px solid #e7ddcb; background: #fbf5e9; border-radius: 12px; padding: 7px 8px; font-size: 12px; font-weight: 800; color: var(--ink); display: flex; align-items: center; gap: 6px; }
+    .command {
+      min-width: 0;
+      min-height: 70px;
+      border: 1px solid #d7ddce;
+      border-radius: 12px;
+      color: #203d3a;
+      background: linear-gradient(145deg, #edf3e9, #dce9dc);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 4px;
+      font-weight: 700;
+      font-size: 12px;
+      box-shadow: 0 2px 3px rgba(64, 80, 53, .07);
+    }
+    .command:hover { border-color: #46aaa2; background: #e0f0e9; }
+    .command .command-icon { color: #167d8a; font-size: 25px; line-height: 1; }
+    .command.function { background: #d9eee1; border-color: #b8d8c4; }
+    .command-divider { width: 2px; background: #91a99b; margin: 2px 1px; }
+
+    .conditions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      padding: 16px 17px 0;
+    }
+    .condition-note { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 13px; font-weight: 600; }
+    .conditions-label { font-weight: 800; margin-right: 2px; }
+    .condition-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid #e7ddcb;
+      background: #fbf5e9;
+      padding: 8px 11px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .condition-option .condition-dot { width: 19px; height: 19px; flex-basis: 19px; }
+    .condition-option.is-on { border-color: #22a5a4; box-shadow: 0 0 0 2px rgba(34, 165, 164, .18); }
+
+    .statusbar {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+      margin: 22px 0 0;
+      padding: 15px 22px;
+      border: 1px solid #e0d3ba;
+      border-radius: 18px;
+      background: rgba(255, 250, 240, .9);
+      box-shadow: var(--shadow);
+      font-weight: 700;
+    }
+    .status-main { display: flex; align-items: center; gap: 12px; min-width: min(100%, 280px); }
+    .status-flag { font-size: 23px; }
+    .status-kicker { display: block; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+    .status-main strong { font-size: 16px; }
+    .status-detail { margin-top: 2px; font-size: 14px; font-weight: 600; }
+    .status-metrics { display: flex; gap: 16px; }
+    .status-metrics div { display: grid; gap: 2px; }
+    .status-metrics span { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
+    .progress { margin-left: auto; color: #8b6a2c; }
+    .statusbar.success { background: #e7f6df; border-color: #b7d7a4; }
+    .statusbar.error { background: #fdeceb; border-color: #efc1bd; }
+    .statusbar.warn { background: #fff4d8; border-color: #ead29a; }
+    .next-level { min-height: 42px; padding: 8px 14px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 12px; color: var(--muted); font-size: 12px; font-weight: 800; }
+    .legend i { display: inline-block; width: 14px; height: 14px; margin-right: 6px; border-radius: 4px; vertical-align: -2px; }
+    .swatch.wall { background: var(--wall); }
+    .swatch.path { background: var(--path); border: 1px solid #e0d0b4; }
+    .swatch.red { background: var(--red); }
+    .swatch.green { background: var(--green); }
+    .swatch.blue { background: var(--blue); }
+    .swatch.finish { background: #c6e77c; }
+    .how-to { margin-left: auto; border: 1px solid rgba(255,255,255,.55); color: white; background: transparent; border-radius: 14px; padding: 6px 12px; font-size: 13px; font-weight: 800; }
+    .tip { position: fixed; z-index: 6; max-width: 260px; padding: 8px 10px; border-radius: 12px; background: #203b38; color: #f8f0df; font-size: 13px; font-weight: 600; line-height: 1.35; pointer-events: none; }
+    .lesson { position: fixed; z-index: 7; right: 22px; bottom: 22px; width: min(380px, calc(100vw - 24px)); }
+    .lesson-card { padding: 18px; border: 1px solid var(--line); border-radius: 20px; background: var(--paper-light); box-shadow: var(--shadow); }
+    .lesson-kicker { color: var(--teal-dark); font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+    .lesson-card h2 { margin: 6px 0 8px; font-size: 22px; }
+    .lesson-card p { margin: 0; font-size: 15px; line-height: 1.45; }
+    .lesson-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
+    .lesson-actions .ghost { border: 0; background: transparent; color: var(--muted); font-weight: 800; }
+
+    .menu {
+      position: fixed;
+      z-index: 5;
+      min-width: 240px;
+      max-width: 360px;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--paper-light);
+      box-shadow: var(--shadow);
+    }
+    .menu button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-weight: 700;
+    }
+    .menu button[aria-current="true"] { background: var(--teal-soft); }
+    .menu button:disabled { color: #b3aa9c; cursor: default; }
+    .menu p { margin: 6px 10px 10px; font-size: 14px; font-weight: 500; line-height: 1.45; }
+
+    @media (max-width: 1100px) {
+      body { padding: 18px; }
+      .workspace { grid-template-columns: 1fr; }
+      .left-column { max-width: 680px; width: 100%; margin: 0 auto; }
+      .right-column { width: 100%; }
+    }
+    @media (max-width: 650px) {
+      body { padding: 12px; }
+      .topbar { flex-wrap: wrap; gap: 12px; margin: 0 2px 16px; }
+      .brand-mark { width: 48px; height: 48px; font-size: 23px; }
+      .brand-title { font-size: 26px; }
+      .top-divider { height: 38px; margin-left: 2px; }
+      .level-info strong { font-size: 16px; }
+      .new-maze { margin-left: 0; padding: 10px 13px; min-height: 42px; font-size: 13px; }
+      .settings { width: 40px; height: 40px; }
+      .maze-panel { padding: 9px; }
+      .controls { gap: 6px; }
+      .control-btn { min-height: 49px; font-size: 12px; flex-direction: column; gap: 1px; }
+      .speed-panel { gap: 7px; padding: 10px; }
+      .speed-label { font-size: 12px; }
+      .program-heading { font-size: 21px; padding: 13px 16px; }
+      .functions { gap: 7px; padding: 10px 8px; }
+      .function-card { padding: 7px 5px; border-radius: 13px; }
+      .function-card.running, .function-card.editing { padding: 6px 4px; }
+      .function-title { gap: 4px; padding: 0 1px 6px; }
+      .function-title strong { font-size: 19px; }
+      .start-tag { padding: 3px 6px; font-size: 9px; }
+      .slot { grid-template-columns: 14px minmax(0,1fr); gap: 4px; min-height: 29px; font-size: 11px; }
+      .slot-content { height: 29px; gap: 5px; padding: 0 5px; }
+      .condition-dot { width: 13px; height: 13px; flex-basis: 13px; }
+      .command-area { margin: 3px 8px 0; padding: 9px 7px; }
+      .command-groups { grid-template-columns: 1fr; }
+      .command-row { gap: 4px; }
+      .command { min-height: 62px; font-size: 9px; }
+      .command .command-icon { font-size: 20px; }
+      .conditions { padding: 10px 9px 0; gap: 5px; }
+      .condition-option { padding: 6px 7px; font-size: 10px; gap: 5px; }
+      .condition-option .condition-dot { width: 14px; height: 14px; flex-basis: 14px; }
+      .statusbar { margin-top: 14px; padding: 12px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand-mark" aria-hidden="true">◈</div>
+      <div class="brand-title">Лабиринт</div>
+      <div class="top-divider"></div>
+      <div class="level-info">
+        <strong id="level-name">Уровень 1</strong>
+        <span id="level-subtitle">Простой старт</span>
+      </div>
+      <button class="primary-btn new-maze" id="new-maze" type="button" data-tip="Создать другое поле. Команды на экране придётся собрать заново, пройденные уровни сохранятся.">⟳ &nbsp;Новый лабиринт</button>
+      <button class="settings" id="settings" type="button" aria-label="Уровни" data-tip="Список уровней. Следующий открывается после победы на предыдущем.">⚙</button>
+    </header>
+
+    <section class="workspace">
+      <div class="left-column">
+        <section class="panel maze-panel" aria-label="Поле лабиринта">
+          <div class="maze-grid" id="maze"></div>
+          <div class="legend" aria-label="Обозначения поля">
+            <span><i class="swatch wall"></i>Стена</span>
+            <span><i class="swatch path"></i>Дорожка</span>
+            <span><i class="swatch red"></i>Красная</span>
+            <span><i class="swatch green"></i>Зеленая</span>
+            <span><i class="swatch blue"></i>Синяя</span>
+            <span><i class="swatch finish"></i>Финиш</span>
+          </div>
+        </section>
+
+        <div class="controls">
+          <button class="control-btn" id="start" type="button" data-tip="Запустить программу с начала, с первой команды F1."><span class="symbol">▶</span>Старт</button>
+          <button class="control-btn secondary" id="pause" type="button" data-tip="Приостановить выполнение. Команды и позиция сохраняются."><span class="symbol">Ⅱ</span>Пауза</button>
+          <button class="control-btn" id="step" type="button" data-tip="Выполнить одну следующую команду и остановиться."><span class="symbol">⏭</span>Шаг</button>
+          <button class="control-btn" id="reset" type="button" data-tip="Вернуть стрелку и цвета клеток в начало. Написанные команды останутся."><span class="symbol">↻</span>Сброс</button>
+          <button class="control-btn secondary" id="clear-program" type="button" data-tip="Удалить команды из всех слотов. Поле не меняется.">Очистить</button>
+        </div>
+
+        <div class="speed-panel">
+          <span class="speed-icon" aria-hidden="true">◴</span>
+          <span class="speed-label">Скорость:</span>
+          <input id="speed" type="range" min="1" max="5" value="3" aria-label="Скорость выполнения" data-tip="Как быстро стрелка выполняет команды." />
+          <span class="speed-value" id="speed-value">1.0x</span>
+        </div>
+      </div>
+
+      <div class="right-column">
+        <section class="panel program-panel">
+          <div class="program-heading">
+            <span class="code-icon" aria-hidden="true">&lt;/&gt;</span>
+            <span>Программа</span>
+            <button class="how-to" id="how-to" type="button">Как играть</button>
+          </div>
+          <p class="editor-hint" id="editor-hint">Нажмите слот, затем команду. Без выбора команда попадёт в первый пустой слот.</p>
+          <div class="functions" id="functions"></div>
+          <section class="command-area">
+            <div class="command-groups">
+              <div>
+                <h2 class="group-label">Действия</h2>
+                <div class="command-row">
+                  <button class="command" type="button" data-command="MOVE" data-tip="Переместить курсор на одну клетку вперёд по направлению стрелки."><span class="command-icon">⬆</span>Вперед</button>
+                  <button class="command" type="button" data-command="TURN_LEFT" data-tip="Повернуть стрелку на 90 градусов влево. Клетка не меняется."><span class="command-icon">↶</span>Налево</button>
+                  <button class="command" type="button" data-command="TURN_RIGHT" data-tip="Повернуть стрелку на 90 градусов вправо. Клетка не меняется."><span class="command-icon">↷</span>Направо</button>
+                  <button class="command" id="paint-toggle" type="button" data-tip="Покрасить клетку, на которой стоит курсор. Цвет выбирается отдельно."><span class="command-icon">●</span>Покрасить</button>
+                </div>
+                <div class="paint-menu" id="paint-menu" hidden>
+                  <button class="paint-choice" type="button" data-command="PAINT_RED" data-tip="Покрасить текущую клетку в красный."><span class="condition-dot red"></span>Красный</button>
+                  <button class="paint-choice" type="button" data-command="PAINT_GREEN" data-tip="Покрасить текущую клетку в зеленый."><span class="condition-dot green"></span>Зеленый</button>
+                  <button class="paint-choice" type="button" data-command="PAINT_BLUE" data-tip="Покрасить текущую клетку в синий."><span class="condition-dot blue"></span>Синий</button>
+                </div>
+              </div>
+              <div>
+                <h2 class="group-label">Функции</h2>
+                <div class="command-row calls">
+                  <button class="command function" type="button" data-command="CALL_F1" data-tip="Вызвать F1. Это новый заход в функцию, а не перезапуск всей программы."><span class="command-icon">▶</span>F1</button>
+                  <button class="command function" type="button" data-command="CALL_F2" data-tip="Вызвать F2. После её команд выполнение вернётся сюда."><span class="command-icon">▶</span>F2</button>
+                  <button class="command function" type="button" data-command="CALL_F3" data-tip="Вызвать F3. После её команд выполнение вернётся сюда."><span class="command-icon">▶</span>F3</button>
+                </div>
+              </div>
+            </div>
+          </section>
+          <div class="conditions">
+            <span class="conditions-label">Условия:</span>
+            <button class="condition-option" type="button" data-condition="ANY" data-tip="Команда выполняется на клетке любого цвета."><span class="condition-dot"></span>Любой</button>
+            <button class="condition-option" type="button" data-condition="RED" data-tip="Команда выполняется, только если текущая клетка красная."><span class="condition-dot red"></span>Красный</button>
+            <button class="condition-option" type="button" data-condition="GREEN" data-tip="Команда выполняется, только если текущая клетка зеленая."><span class="condition-dot green"></span>Зеленый</button>
+            <button class="condition-option" type="button" data-condition="BLUE" data-tip="Команда выполняется, только если текущая клетка синяя."><span class="condition-dot blue"></span>Синий</button>
+            <p class="condition-note">Команда выполняется, только если цвет текущей клетки совпадает с выбранным условием.</p>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <footer class="statusbar" id="statusbar">
+      <div class="status-main">
+        <span class="status-flag">⚑</span>
+        <div>
+          <span class="status-kicker" id="status-kicker">Готов</span>
+          <div class="status-detail" id="status-text">Программа ожидает запуска.</div>
+        </div>
+      </div>
+      <div class="status-metrics">
+        <div><span>Шаги</span><strong id="steps">0 / 500</strong></div>
+        <div><span>Функция</span><strong id="current-fn">F1</strong></div>
+        <div><span>Клетка</span><strong id="cursor-pos">2, 5</strong></div>
+      </div>
+      <button class="primary-btn next-level" id="next-level" type="button" hidden>Следующий уровень</button>
+      <span class="progress">🏆 &nbsp;<span id="progress">0 / 8</span></span>
+    </footer>
+  </main>
+  <div id="tip" class="tip" hidden></div>
+  <aside id="lesson" class="lesson" hidden>
+    <div class="lesson-card">
+      <div class="lesson-kicker" id="lesson-kicker">1 из 4</div>
+      <h2 id="lesson-title">Составь программу</h2>
+      <p id="lesson-body"></p>
+      <div class="lesson-actions">
+        <button class="ghost" id="lesson-skip" type="button">Пропустить обучение</button>
+        <button class="primary-btn" id="lesson-next" type="button">Далее</button>
+      </div>
+    </div>
+  </aside>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
