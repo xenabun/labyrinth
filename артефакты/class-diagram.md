@@ -1,143 +1,138 @@
-classDiagram
-    direction TB
+@startuml
+title Диаграмма классов приложения «Лабиринт»
 
-    %% === Базовые сущности ===
-    class Direction {
-        <<enumeration>>
-        UP
-        RIGHT
-        DOWN
-        LEFT
-    }
+skinparam classAttributeIconSize 0
 
-    class CellType {
-        <<enumeration>>
-        WALL
-        EMPTY
-        START
-        FINISH
-    }
+class GameApp <<module>> {
+    +startRun()
+    +tick()
+    +resetRun()
+}
 
-    class Color {
-        <<enumeration>>
-        NONE
-        RED
-        GREEN
-        BLUE
-        ANY
-    }
+class Engine <<module>> {
+    +begin(runtime, program)
+    +step(runtime, program)
+}
 
-    class Cell {
-        +int x
-        +int y
-        +CellType type
-        +Color color
-        +isWalkable() bool
-    }
+class Levels <<module>> {
+    +campaign
+    +generateMaze()
+}
 
-    class Cursor {
-        +int x
-        +int y
-        +Direction direction
-        +moveForward()
-        +turnLeft()
-        +turnRight()
-    }
+class Program {
+    +functions: Function[3]
+}
 
-    %% === Программные конструкции ===
-    class Slot {
-        +Color condition
-        +CommandType command
-        +bool isEmpty()
-    }
+class Function {
+    +id: F1 | F2 | F3
+    +slots: Slot[8]
+}
 
-    class Function {
-        +String id
-        +List~Slot~ slots
-        +getSlot(int index) Slot
-        +getSlotCount() int
-    }
+class Slot {
+    +condition: Condition
+    +command: Command
+}
 
-    class Program {
-        +Map~String, Function~ functions
-        +getFunction(String id) Function
-    }
+class Level {
+    +id
+    +name
+    +grid: Cell[][]
+    +start: Cursor
+}
 
-    %% === Интерпретатор ===
-    class StackFrame {
-        +String functionId
-        +int slotIndex
-    }
+class Runtime {
+    +steps
+    +status: Status
+    +message
+}
 
-    class InterpreterStatus {
-        <<enumeration>>
-        RUNNING
-        PAUSED
-        SUCCESS
-        ERROR
-        FINISHED_NO_GOAL
-    }
+class Cell {
+    +kind: CellKind
+    +color: Color
+}
 
-    class Interpreter {
-        -Program program
-        -Cursor cursor
-        -List~StackFrame~ callStack
-        -int stepCounter
-        -int maxSteps = 500
-        -int maxStackDepth = 100
-        -InterpreterStatus status
-        +executeNextTick() InterpreterStatus
-        +start()
-        +pause()
-        +step()
-        +reset()
-        -checkLimits() bool
-        -executeCommand(CommandType cmd)
-    }
+class Cursor {
+    +r
+    +c
+    +dir: Direction
+}
 
-    %% === Управление и представление ===
-    class GameController {
-        -Interpreter interpreter
-        -Labyrinth level
-        +onStartClicked()
-        +onStepClicked()
-        +onResetClicked()
-        +onSpeedChanged(int speed)
-        +onSlotEdited(int funcId, int slotIndex, Slot slot)
-    }
+class StackFrame {
+    +fn
+    +ip
+}
 
-    class Labyrinth {
-        +int width
-        +int height
-        +Cell[][] grid
-        +Cursor startCursor
-        +generate()
-        +isFinishReached(Cursor) bool
-    }
+enum Condition {
+    ANY
+    RED
+    GREEN
+    BLUE
+}
 
-    class ViewRenderer {
-        +renderFrame(Labyrinth, Cursor, List~StackFrame~)
-        +highlightSlot(String funcId, int slotIndex, Color color)
-        +showErrorMessage(String msg)
-        +shakeCursor()
-    }
+enum Command {
+    MOVE
+    TURN_LEFT
+    TURN_RIGHT
+    PAINT_RED
+    PAINT_GREEN
+    PAINT_BLUE
+    CALL_F1
+    CALL_F2
+    CALL_F3
+}
 
-    %% === Связи ===
-    Program "1" *-- "*" Function : содержит
-    Function "1" *-- "*" Slot : содержит
-    Labyrinth "1" *-- "*" Cell : содержит
-    Labyrinth "1" --> "1" Cursor : стартовая позиция
-    
-    Interpreter "1" --> "1" Program : выполняет
-    Interpreter "1" --> "1" Labyrinth : анализирует
-    Interpreter "1" *-- "*" StackFrame : стек вызовов
-    
-    GameController "1" --> "1" Interpreter : управляет
-    GameController "1" --> "1" Labyrinth : загружает
-    GameController "1" --> "1" ViewRenderer : обновляет
-    
-    Slot --> Color : condition
-    Slot --> CommandType : command
-    Cell --> CellType : type
-    Cell --> Color : color
-    Cursor --> Direction : direction
+enum CellKind {
+    WALL
+    PATH
+    FINISH
+}
+
+enum Color {
+    RED
+    GREEN
+    BLUE
+}
+
+enum Direction {
+    UP
+    RIGHT
+    DOWN
+    LEFT
+}
+
+enum Status {
+    IDLE
+    RUNNING
+    PAUSED
+    SUCCESS
+    ERROR
+    DONE
+}
+
+GameApp ..> Engine : запускает выполнение
+GameApp ..> Levels : выбирает уровень
+GameApp --> Program : редактирует
+GameApp --> Runtime : отображает состояние
+Levels ..> Level : создает
+Engine ..> Program : читает команды
+Engine ..> Level : создает Runtime
+Engine ..> Runtime : выполняет шаг
+
+Program "1" *-- "3" Function
+Function "1" *-- "8" Slot
+Slot --> Condition
+Slot --> Command
+Level "1" *-- "1..*" Cell : сетка
+Level "1" *-- "1" Cursor : старт
+Runtime "1" *-- "1..*" Cell : копия сетки
+Runtime "1" *-- "1" Cursor : курсор
+Runtime "1" *-- "0..*" StackFrame : стек вызовов
+Cell --> CellKind
+Cell --> Color
+Cursor --> Direction
+
+note bottom
+    GameApp, Engine и Levels — модули приложения.
+    Остальные блоки показывают структуру игровых данных.
+end note
+@enduml
